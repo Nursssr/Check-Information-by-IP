@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>IP & Device Info</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #3b82f6; font-weight: 600; }
+        .fade { transition: opacity 0.3s ease; }
+    </style>
+    <script>
+        async function loadTab(tab) {
+            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("tab-active"));
+            document.getElementById(tab + "-tab").classList.add("tab-active");
+
+            document.getElementById("ipInputWrapper").style.display = tab === "checkip" ? "block" : "none";
+
+            showLoading(true);
+            try {
+                let res, data;
+                if (tab === "myip") {
+                    res = await fetch("/my-ip");
+                    data = await res.json();
+                } else if (tab === "checkip") {
+                    const ip = document.getElementById("ipInput").value.trim();
+                    if (!ip) { alert("Введите IP!"); showLoading(false); return; }
+                    res = await fetch("/ip/" + ip);
+                    data = await res.json();
+                } else if (tab === "device") {
+                    res = await fetch("/user-device");
+                    data = await res.json();
+                }
+                renderData(data);
+            } catch (e) {
+                document.getElementById("output").innerHTML = `<p class="text-red-500">Ошибка загрузки данных</p>`;
+                console.error(e);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderData(data) {
+            const container = document.getElementById("output");
+            container.innerHTML = "";
+            for (const key in data) {
+                const div = document.createElement("div");
+                div.className = "p-3 mb-2 border rounded-lg bg-white flex justify-between shadow-sm fade";
+                div.innerHTML = `<span class="font-medium">${key}</span><span class="text-gray-700">${data[key]}</span>`;
+                container.appendChild(div);
+            }
+        }
+
+        function copyOutput() {
+            const text = Array.from(document.getElementById("output").querySelectorAll("div"))
+                .map(d => d.textContent).join("\n");
+            navigator.clipboard.writeText(text);
+            alert("Скопировано в буфер обмена!");
+        }
+
+        function showLoading(show) {
+            document.getElementById("loading").classList.toggle("hidden", !show);
+        }
+
+        window.addEventListener("DOMContentLoaded", async () => {
+            try {
+                const res = await fetch("/my-ip");
+                const data = await res.json();
+                if (data.ip) document.getElementById("ipInput").value = data.ip;
+            } catch (e) {
+                console.error("Ошибка загрузки IP:", e);
+            }
+        });
+    </script>
+</head>
+<body class="bg-white flex items-center justify-center min-h-screen font-sans">
+    <div class="bg-white shadow-xl rounded-2xl p-6 w-full max-w-2xl">
+        <h1 class="text-2xl font-bold text-center mb-6 text-gray-800">🌍 IP & Device Info</h1>
+
+        <div class="flex justify-around border-b mb-4">
+            <button id="myip-tab" class="tab-btn py-2 px-4 tab-active text-gray-700 hover:text-blue-600 transition" onclick="loadTab('myip')">Мой IP</button>
+            <button id="checkip-tab" class="tab-btn py-2 px-4 text-gray-700 hover:text-blue-600 transition" onclick="loadTab('checkip')">Проверить IP</button>
+            <button id="device-tab" class="tab-btn py-2 px-4 text-gray-700 hover:text-blue-600 transition" onclick="loadTab('device')">Моё устройство</button>
+        </div>
+
+        <div id="ipInputWrapper" class="mb-4 block">
+            <input id="ipInput" type="text" placeholder="Введите IP для проверки"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div class="flex justify-between items-center mb-4">
+            <button onclick="copyOutput()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition">📋 Copy</button>
+        </div>
+
+        <div id="loading" class="hidden text-center py-2 text-blue-500 font-medium">🔄 Загрузка...</div>
+
+        <div id="output" class="bg-gray-50 rounded-lg p-4 shadow-inner max-h-96 overflow-auto text-sm">
+            <p class="text-gray-400">Выберите вкладку для отображения информации...</p>
+        </div>
+    </div>
+</body>
+</html>
